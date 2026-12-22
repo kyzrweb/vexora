@@ -23,8 +23,16 @@ export default function DashboardPage() {
   const [feedback, setFeedback] = useState<string | null>(null)
 
   const loadAll = async () => {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) { router.replace('/login'); return }
+    const { data: { session } } = await supabase.auth.getSession()
+    const user = session?.user
+
+    if (!user) {
+      if (typeof window !== 'undefined' && window.location.hash.includes('access_token')) {
+        return
+      }
+      router.replace('/login')
+      return
+    }
 
     const [{ data: profs }, { data: rooms }, { data: friends }] = await Promise.all([
       supabase.from('profiles').select('id, username, status, avatar_url'),
@@ -39,7 +47,19 @@ export default function DashboardPage() {
     setFriendships(friends ?? [])
   }
 
-  useEffect(() => { loadAll() }, [])
+  useEffect(() => {
+    loadAll()
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session) {
+        loadAll()
+      } else if (event === 'SIGNED_OUT') {
+        router.replace('/login')
+      }
+    })
+
+    return () => subscription.unsubscribe()
+  }, [router])
 
   const createRoom = async (e: React.FormEvent) => {
     e.preventDefault()
