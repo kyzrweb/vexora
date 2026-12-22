@@ -15,19 +15,13 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
 
-  useEffect(() => {
-    const load = async () => {
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session?.user) {
-        router.replace('/login')
-        return
-      }
-      setUserId(session.user.id)
-
+useEffect(() => {
+    const loadProfile = async (id: string) => {
+      setUserId(id)
       const { data } = await supabase
         .from('profiles')
         .select('username, status, avatar_url')
-        .eq('id', session.user.id)
+        .eq('id', id)
         .single()
 
       if (data) {
@@ -36,7 +30,24 @@ export default function ProfilePage() {
         setAvatarUrl(data.avatar_url ?? null)
       }
     }
-    load()
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
+        loadProfile(session.user.id)
+      } else {
+        router.replace('/login')
+      }
+    })
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) {
+        loadProfile(session.user.id)
+      } else if (event === 'SIGNED_OUT') {
+        router.replace('/login')
+      }
+    })
+
+    return () => subscription.unsubscribe()
   }, [router])
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
