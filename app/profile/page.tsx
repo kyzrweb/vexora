@@ -15,7 +15,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
 
-useEffect(() => {
+  useEffect(() => {
     const loadProfile = async (id: string) => {
       setUserId(id)
       const { data } = await supabase
@@ -31,19 +31,17 @@ useEffect(() => {
       }
     }
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) {
-        loadProfile(session.user.id)
-      } else {
-        router.replace('/login')
-      }
-    })
-
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (session?.user) {
         loadProfile(session.user.id)
       } else if (event === 'SIGNED_OUT') {
         router.replace('/login')
+      }
+    })
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
+        loadProfile(session.user.id)
       }
     })
 
